@@ -1,6 +1,6 @@
 import { isObject } from "@sindresorhus/is";
-import { Typography } from "antd";
-import { History, Lock, LockOpen, ScanText, Star } from "lucide-react";
+import { Tooltip, Typography } from "antd";
+import { History, Lock, LockOpen, Star } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { favoriteStore, sameFavoritePath } from "../favorites";
 import { isLeafNode } from "../isLeafNode";
@@ -9,17 +9,18 @@ import { variableLocks } from "../locks";
 import type { VariableNode } from "../nodes";
 import { PrimitiveVariableEditor } from "./PrimitiveVariableEditor";
 import { useVariable } from "./useVariableWatch";
-import { MapKeyPreview, VariableTypePreview, VariableValuePreview } from "./VariableValuePreview";
+import { MapKeyPreview, snapshotType, VariableValuePreview } from "./VariableValuePreview";
+
+import VariablePopup from "./VariablePopup";
 
 /** Virtualized rows own only visible-value subscriptions. */
-export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowHistory, historyOpen, onShowDetails }: {
+export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowHistory, historyOpen }: {
   node: VariableNode;
   refresh: (id: number, load?: boolean) => void;
   expanded: boolean;
   onToggle: () => void;
   onShowHistory?: (button: HTMLButtonElement) => void;
   historyOpen?: boolean;
-  onShowDetails?: (button: HTMLButtonElement) => void;
 }) {
   const current = useVariable(node.location);
   const favorites = useSyncExternalStore(favoriteStore.subscribe, favoriteStore.getSnapshot);
@@ -54,12 +55,14 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
     if (node.isLeaf !== isLeaf) refresh(node.key);
   }, [isLeaf, node.isLeaf, node.key, refresh]);
 
-  return <div className="flex w-full min-w-0 items-center gap-2">
+  return <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+    <VariablePopup current={current} path={path} disabled={original !== undefined}>
     <span
       ref={tileRef}
       className={`flex min-w-0 flex-1 items-center gap-2 ${activate ? "cursor-pointer" : ""}`}
       role={activate ? "button" : undefined}
-      tabIndex={activate ? 0 : -1}
+      tabIndex={0}
+      aria-label={!isMapEntry && !isSetMember ? `${name}: ${snapshotType(current)} ${current.kind === "value" ? current.preview : ""}` : undefined}
       aria-description={editableValue !== undefined ? locked ? "Edit locked value" : "Edit value" : undefined}
       aria-expanded={isLeaf ? undefined : expanded}
       onClick={activate ? (event) => {
@@ -78,9 +81,7 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
             <MapKeyPreview location={node.location as Extract<VariableLocation, {kind:"map"}>} />
           </span>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>&nbsp;→&nbsp;</Typography.Text>
-          <span className="shrink-0 whitespace-nowrap font-mono text-[12px]">
-            <VariableTypePreview current={current} />
-          </span>
+
         </span>
         <VariableValuePreview current={current} />
       </> : <>
@@ -88,21 +89,22 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
           {!isSetMember && <span className="min-w-0 truncate text-[14px]">
             {name}
           </span>}
-          <span className="shrink-0 whitespace-nowrap font-mono text-[12px]">
-            {!isSetMember && ": "}<VariableTypePreview current={current} />
-          </span>
+
         </span>
         <VariableValuePreview current={current} />
       </>}
     </span>
+    </VariablePopup>
     {original !== undefined && path &&
       <PrimitiveVariableEditor name={name} path={path} location={original.location} original={original.value} lockId={original.lockId}
         close={() => {
           setOriginal(undefined);
           tileRef.current?.focus();
         }} />}
-    {path && (editableValue !== undefined || locked) && <button type="button"
-      className="shrink-0 cursor-pointer rounded p-1"
+    {path && (editableValue !== undefined || locked) && <Tooltip title={locked ? "Unlock value" : "Lock value until unlocked"}
+      trigger={["hover", "focus"]} getPopupContainer={(trigger) => trigger.closest("aside") ?? trigger}>
+      <button type="button"
+      className="inspector-action"
       aria-label={`Lock ${name}`} aria-pressed={locked}
       title={locked ? "Unlock value" : "Lock value until unlocked"}
       onClick={(event) => {
@@ -111,13 +113,10 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
       }}
       onKeyDown={(event) => event.stopPropagation()}>
       {locked ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
-    </button>}
-    {path && current.kind === "value" && isEditablePrimitive(current.value) && onShowDetails &&
-      <button type="button" className="shrink-0 cursor-pointer rounded p-1"
-        aria-label={`Show full value for ${name}`} title="Show full value"
-        onClick={(event) => { event.stopPropagation(); onShowDetails(event.currentTarget); }}
-        onKeyDown={(event) => event.stopPropagation()}><ScanText size={14} aria-hidden="true" /></button>}
-    {onShowHistory && <button type="button" className="shrink-0 cursor-pointer rounded p-1"
+    </button></Tooltip>}
+
+    {onShowHistory && <Tooltip title="Show change history" trigger={["hover", "focus"]} getPopupContainer={(trigger) => trigger.closest("aside") ?? trigger}>
+      <button type="button" className="inspector-action"
       aria-label={`Show change history for ${name}`} title="Show change history"
       aria-expanded={historyOpen} aria-controls={historyOpen ? "sugarcube-favorite-history" : undefined}
       onClick={(event) => {
@@ -126,10 +125,12 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
       }}
       onKeyDown={(event) => event.stopPropagation()}>
       <History size={14} aria-hidden="true" />
-    </button>}
-    {path && path.path.length > 0 && <button
+    </button></Tooltip>}
+    {path && path.path.length > 0 && <Tooltip title={pinned ? "Remove from favorites" : "Add to favorites"}
+      trigger={["hover", "focus"]} getPopupContainer={(trigger) => trigger.closest("aside") ?? trigger}>
+      <button
       type="button"
-      className="shrink-0 cursor-pointer rounded p-1"
+      className="inspector-action"
       aria-label={`${pinned ? "Remove" : "Add"} ${name} ${pinned ? "from" : "to"} favorites`}
       title={pinned ? "Remove from favorites" : "Add to favorites"}
       aria-pressed={pinned}
@@ -138,7 +139,7 @@ export function VariableNodeContent({ node, refresh, expanded, onToggle, onShowH
         favoriteStore.toggle(path);
       }}
       onKeyDown={(event) => event.stopPropagation()}
-    ><Star size={14} fill={pinned ? "currentColor" : "none"} aria-hidden="true" /></button>}
+    ><Star size={14} fill={pinned ? "currentColor" : "none"} aria-hidden="true" /></button></Tooltip>}
     {circular &&
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         same reference

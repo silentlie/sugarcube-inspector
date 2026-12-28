@@ -7,14 +7,14 @@ import { variableWatcher } from "./watcher";
 
 let disconnect: (() => void) | undefined;
 
-function connect() {
+function connect(withSaveHook = true) {
   vi.useFakeTimers();
   document.body.innerHTML = '<tw-storydata format="SugarCube" ifid="example-story"></tw-storydata>';
   vi.stubGlobal("location", { href: "file:///story.html" });
   const state = { active: {}, passage: "Start", turns: 1, variables: {} as Record<string, unknown>, temporary: {} };
   vi.stubGlobal("SugarCube", {
     State: state,
-    Save: { onSave: { add: vi.fn(), delete: vi.fn() } },
+    Save: withSaveHook ? { onSave: { add: vi.fn(), delete: vi.fn() } } : {},
   });
   disconnect = connectFavoriteStorage();
   return state;
@@ -27,6 +27,18 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
+});
+
+it("restores and updates favorites without SugarCube save events", () => {
+  connect(false);
+  const restored = { root: "variables" as const, path: ["score"] };
+  document.dispatchEvent(new CustomEvent(favoriteStorageEvents.loaded, {
+    detail: JSON.stringify([restored]),
+  }));
+
+  expect(favoriteStore.isFavorite(restored)).toBe(true);
+  favoriteStore.remove(restored);
+  expect(readStoryFavorites()).toEqual([]);
 });
 
 it("merges delayed legacy favorites without undoing local pin changes", () => {

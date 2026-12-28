@@ -29,6 +29,8 @@ export default function StoryOverview({ openSource }: { openSource: (name: strin
   }, []);
 
   return <section aria-label="Story overview" className="min-h-0 overflow-auto px-1 py-2">
+    <h2 className="font-semibold">SugarCube Inspector</h2>
+    <p className="mb-3 text-xs opacity-70">MAIN world · direct references</p>
     <h3 className="font-semibold wrap-anywhere">{name}</h3>
     <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" aria-live="polite">
       <dt>Current passage</dt>

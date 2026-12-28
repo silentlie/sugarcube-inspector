@@ -1,5 +1,5 @@
-import { Fragment } from "react";
 import { Highlight } from "prism-react-renderer";
+import { Fragment } from "react";
 import { prismTheme } from "../../theme/prism";
 
 /** Type labels reuse the VS Dark palette rather than maintaining custom colors. */

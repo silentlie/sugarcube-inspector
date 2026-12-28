@@ -16,7 +16,7 @@ async function openDrawer(page: Page) {
   await handle.hover();
   const pin = drawer.getByRole("button", { name: "Switch to click-to-toggle mode", exact: true });
   if (await pin.count()) await pin.click();
-  await expect(drawer.getByText("MAIN world · direct references", { exact: true })).toBeVisible();
+  await expect(drawer.getByRole("tab", { name: "Overview", exact: true })).toBeVisible();
   return drawer;
 }
 
@@ -24,6 +24,14 @@ async function openVariables(page: Page) {
   const drawer = await openDrawer(page);
   await drawer.getByRole("tab", { name: "Variables", exact: true }).click();
   return drawer;
+}
+
+async function showVariableDetails(drawer: Locator, name: string) {
+  const row = drawer.getByText(name, { exact: true }).first().locator("xpath=../..");
+  await row.press("F2");
+  const popup = drawer.getByRole("dialog", { name: "Variable details popup" });
+  await expect(popup).toBeVisible();
+  return drawer.getByRole("region", { name: "Variable details" });
 }
 
 async function expandVariable(drawer: Locator, name: string) {
@@ -88,6 +96,44 @@ test("mounts the React inspector in the game's MAIN world", async ({ page }) => 
   await drawer.getByRole("tab", { name: "Temporary Variables" }).click();
   await expect(drawer.getByText("choice", { exact: true })).toBeVisible();
   await expect(drawer.getByTitle('"north"', { exact: true }).last()).toBeVisible();
+});
+
+test("keeps tabs first and gives numeric validation its own row", async ({ page }) => {
+  await page.goto(storyUrl);
+  const drawer = await openDrawer(page);
+  const overview = drawer.getByRole("region", { name: "Story overview" });
+  const tabs = drawer.getByRole("tab", { name: "Overview", exact: true });
+  const header = overview.getByRole("heading", { name: "SugarCube Inspector", exact: true });
+  const tabBounds = await tabs.boundingBox();
+  const headerBounds = await header.boundingBox();
+  expect(tabBounds!.y + tabBounds!.height).toBeLessThan(headerBounds!.y);
+  await drawer.getByRole("tab", { name: "Variables", exact: true }).click();
+  await expect(header).not.toBeVisible();
+  const scoreTile = drawer.getByRole("button", { name: /^score\s*:/ });
+  await scoreTile.click();
+  const editor = drawer.getByRole("textbox", { name: "New value for score" });
+  await editor.fill("abc");
+  await drawer.getByRole("button", { name: "Save value" }).click();
+  const error = drawer.getByRole("alert");
+  const inputBounds = await editor.boundingBox();
+  const errorBounds = await error.boundingBox();
+  const rowBounds = await scoreTile.boundingBox();
+  expect(inputBounds!.y).toBeGreaterThanOrEqual(rowBounds!.y + rowBounds!.height);
+  expect(errorBounds!.y).toBeGreaterThanOrEqual(inputBounds!.y + inputBounds!.height);
+  await expect(editor).toHaveAttribute("aria-invalid", "true");
+  await expect(editor.locator("xpath=..").getByText("$score", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => SugarCube.State.getVar("$score"))).toBe(7);
+  await drawer.getByRole("button", { name: "Cancel editing" }).click();
+  const favorite = drawer.getByRole("button", { name: "Add score to favorites" });
+  const bounds = await favorite.boundingBox();
+  expect(bounds!.width).toBeGreaterThanOrEqual(28);
+  expect(bounds!.height).toBeGreaterThanOrEqual(28);
+  await favorite.focus();
+  await expect(drawer.getByRole("tooltip", { name: "Add to favorites" })).toBeVisible();
+  await favorite.click();
+  await expect(drawer.getByRole("tab", { name: /^Favorites/ })).toContainText("(1)");
+  await drawer.getByRole("button", { name: "Lock score", exact: true }).click();
+  await expect(drawer.getByRole("tab", { name: /^Locked Variables/ })).toContainText("(1)");
 });
 
 test("edits top-level primitive values in the live story and temporary stores", async ({ page }) => {
@@ -237,8 +283,8 @@ test("moves back and forward through several inspector edits", async ({ page }) 
   const score = drawer.getByRole("button", { name: /^score\s*:/ });
   const back = drawer.getByRole("button", { name: "Undo edit", exact: true });
   const forward = drawer.getByRole("button", { name: "Redo edit", exact: true });
-  await expect(back).toHaveText("Back");
-  await expect(forward).toHaveText("Forward");
+  await expect(back).toHaveText("Undo");
+  await expect(forward).toHaveText("Redo");
   await expect(forward).toBeDisabled();
   for (const value of [15, 20]) {
     await score.click();
@@ -564,7 +610,7 @@ test("saves hidden inspector settings with the story and restores them in anothe
     const search = drawer.getByRole("searchbox", { name: "Search variables" });
     await search.fill("sugarcubeInspector");
     await search.press("Enter");
-    await expect(drawer.getByText("No matching variables.", { exact: true })).toBeVisible();
+    await expect(drawer.getByText(/^No matches in loaded variables/)).toBeVisible();
     await search.fill("$__sugarcubeInspector.favorites");
     await search.press("Enter");
     await expect(drawer.getByRole("alert")).toContainText("not available");
@@ -777,12 +823,13 @@ test("finds exported passage source by title and tag without running it", async 
 test("finds passage references directly from a variable details panel", async ({ page }) => {
   await page.goto(storyUrl);
   const drawer = await openVariables(page);
-  await drawer.getByRole("button", { name: "Show full value for score" }).click();
+  await showVariableDetails(drawer, "score");
   await drawer.getByRole("region", { name: "Variable details" }).getByRole("button", { name: "Find in Passages" }).click();
   await expect(drawer.getByRole("tab", { name: "Passages", exact: true })).toHaveAttribute("aria-selected", "true");
   const picker = drawer.getByRole("combobox", { name: "Find passage" });
   await expect(picker).toHaveValue("$score");
   await expect(picker).toBeFocused();
+  await expect(drawer.getByRole("dialog", { name: "Variable details popup" })).toHaveCount(0);
   const options = drawer.locator(".ant-select-dropdown .ant-select-item-option-content");
   await expect(options.filter({ hasText: "Next Passage" })).toContainText("$score = 12");
   await options.filter({ hasText: "Next Passage" }).click();
@@ -826,7 +873,7 @@ test("automatically compares polled variables and expanded nested paths", async 
   await drawer.getByRole("tab", { name: "Temporary Variables" }).click();
   await drawer.getByRole("button", { name: "Add choice to favorites" }).click();
   await drawer.getByRole("tab", { name: "Story Variables", exact: true }).click();
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   const comparison = drawer.getByRole("region", { name: "Variable comparison" });
   await expect(comparison.getByRole("button", { name: "Capture Baseline" })).toHaveCount(0);
   await page.evaluate(() => {
@@ -857,7 +904,7 @@ test("automatically compares polled variables and expanded nested paths", async 
   await expandVariable(drawer, "player");
   await expect(drawer.getByTitle("77", { exact: true })).toBeVisible();
   await page.evaluate(() => SugarCube.State.setVar("$player.health", 20));
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   await expect(health.first()).toContainText("Before: 77");
   await expect(health.first()).toContainText("After: 20");
   await comparison.getByRole("button", { name: "Clear Changes" }).click();
@@ -870,22 +917,22 @@ test("resuming a tree does not replay changes already observed by favorites", as
   await drawer.getByRole("button", { name: "Add score to favorites" }).click();
   await drawer.getByRole("tab", { name: "Temporary Variables", exact: true }).click();
   await page.evaluate(() => SugarCube.State.setVar("$score", 8));
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   const comparison = drawer.getByRole("region", { name: "Variable comparison" });
   const scores = comparison.getByRole("listitem").filter({ hasText: "$score · changed" });
   await expect(scores).toHaveCount(1);
   await expect(scores.first()).toContainText("After: 8");
   await drawer.getByRole("tab", { name: "Story Variables", exact: true }).click();
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   await expect(scores).toHaveCount(1);
 
   await drawer.getByRole("tab", { name: "Temporary Variables", exact: true }).click();
   await page.evaluate(() => SugarCube.State.setVar("$score", 9));
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   await expect(scores.first()).toContainText("After: 9");
   await comparison.getByRole("button", { name: "Clear Changes", exact: true }).click();
   await drawer.getByRole("tab", { name: "Story Variables", exact: true }).click();
-  await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Changes/ }).click();
   await expect(comparison.getByText("No changes observed yet.", { exact: true })).toBeVisible();
 
   await page.evaluate(() => SugarCube.State.setVar("$score", 8));
@@ -907,12 +954,12 @@ test("unpin and Clear All do not replay changes when a paused tree resumes", asy
     await drawer.getByRole("button", { name: "Add score to favorites", exact: true }).click();
     await drawer.getByRole("tab", { name: "Temporary Variables", exact: true }).click();
     await page.evaluate((score) => SugarCube.State.setVar("$score", score), 8 + index);
-    await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+    await drawer.getByRole("tab", { name: /^Changes/ }).click();
     await expect(scores).toHaveCount(index + 1);
-    await drawer.getByRole("tab", { name: "Favorites", exact: true }).click();
+    await drawer.getByRole("tab", { name: /^Favorites/ }).click();
     await drawer.getByRole("button", { name: clearAll ? "Clear All" : "Remove $score from favorites", exact: true }).click();
     await drawer.getByRole("tab", { name: "Story Variables", exact: true }).click();
-    await drawer.getByRole("tab", { name: "Compare", exact: true }).click();
+    await drawer.getByRole("tab", { name: /^Changes/ }).click();
     await expect(scores).toHaveCount(index + 1);
   }
 });
@@ -935,7 +982,7 @@ test("edits full multiline strings in details with cancel, undo and lock support
   const original = "first line\n" + "long text ".repeat(40);
   await page.evaluate((value) => SugarCube.State.setVar("$note", value), original);
   const drawer = await openVariables(page);
-  await drawer.getByRole("button", { name: "Show full value for note" }).click();
+  await showVariableDetails(drawer, "note");
   const details = drawer.getByRole("region", { name: "Variable details" });
   const open = details.getByRole("button", { name: "Edit string", exact: true });
   await open.click();
@@ -956,6 +1003,7 @@ test("edits full multiline strings in details with cancel, undo and lock support
   await drawer.getByRole("button", { name: "Undo edit", exact: true }).click();
   expect(await page.evaluate(() => SugarCube.State.getVar("$note"))).toBe(original);
   await drawer.getByRole("button", { name: "Lock note", exact: true }).click();
+  await showVariableDetails(drawer, "note");
   await open.click();
   await editor.fill("frozen\ntext");
   await details.getByRole("button", { name: "Save value" }).click();
@@ -970,7 +1018,7 @@ test("rejects stale full-string drafts and hides editing for read-only strings",
     Object.defineProperty(SugarCube.State.variables, "readOnlyText", { value: "read only", enumerable: true });
   });
   const drawer = await openVariables(page);
-  await drawer.getByRole("button", { name: "Show full value for note" }).click();
+  await showVariableDetails(drawer, "note");
   const details = drawer.getByRole("region", { name: "Variable details" });
   await details.getByRole("button", { name: "Edit string", exact: true }).click();
   await details.getByRole("textbox", { name: "New value for $note" }).fill("draft");
@@ -979,7 +1027,7 @@ test("rejects stale full-string drafts and hides editing for read-only strings",
   await expect(details.getByRole("alert")).toContainText("Value changed");
   expect(await page.evaluate(() => SugarCube.State.getVar("$note"))).toBe("game change");
   await details.getByRole("button", { name: "Cancel editing" }).click();
-  await drawer.getByRole("button", { name: "Show full value for readOnlyText" }).click();
+  await showVariableDetails(drawer, "readOnlyText");
   await expect(details.getByRole("button", { name: "Edit string", exact: true })).toHaveCount(0);
 });
 
@@ -990,8 +1038,7 @@ test("shows and copies a full primitive value and follows its live path", async 
   await page.evaluate((value) => SugarCube.State.setVar("$player", { note: value }), value);
   const drawer = await openVariables(page);
   await expandVariable(drawer, "player");
-  const opener = drawer.getByRole("button", { name: "Show full value for note" });
-  await opener.click();
+  await showVariableDetails(drawer, "note");
   const details = drawer.getByRole("region", { name: "Variable details" });
   await expect(details.locator("pre")).toHaveText(value);
   await expect(details.locator("b")).toHaveCount(0);
@@ -1000,11 +1047,12 @@ test("shows and copies a full primitive value and follows its live path", async 
   await details.getByRole("button", { name: "Copy Value" }).click();
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n")).toBe(value);
   await page.evaluate(() => SugarCube.State.setVar("$player", { note: "replacement" }));
+  await expect(details).toHaveCount(0);
+  await showVariableDetails(drawer, "note");
   await expect(details.locator("pre")).toHaveText("replacement");
   await details.getByRole("button", { name: "Close details" }).click();
   await expect(details).toHaveCount(0);
-  // Replaced owners rebuild tree rows; closing still returns focus to the tree.
-  await expect(drawer.getByRole("tree", { name: "Story variables tree" })).toBeFocused();
+  await expect(drawer.getByRole("button", { name: /^note\s*:/ })).toBeFocused();
 });
 
 test("Tailwind utilities stay inside the inspector ShadowRoot", async ({ page }) => {
@@ -1566,7 +1614,9 @@ test("renders boxed primitives without crashing the tree", async ({ page }) => {
     ["symbol", "Symbol", "Symbol(sample)"],
   ] as const) {
     const row = drawer.getByRole("treeitem", { name: new RegExp(`^${name}`) });
-    await expect(row.locator(".token.class-name").first()).toHaveText(type);
+    await row.hover();
+    await expect(drawer.getByRole("tooltip", { name: "Variable type" }).locator(".token.class-name")).toHaveText(type);
+    await page.keyboard.press("Escape");
     await expect(row.getByTitle(expected, { exact: true })).toBeVisible();
   }
   await expect(drawer.getByRole("tree", { name: "Story variables tree" })).toBeVisible();
@@ -1576,16 +1626,19 @@ test("renders VS Code-style type labels and value token colors", async ({ page }
   await page.goto(storyUrl);
   const drawer = await openVariables(page);
   const score = drawer.getByRole("treeitem", { name: /^score/ });
-  await expect(score.locator(".token.keyword")).toHaveText("number");
+  await score.hover();
+  const details = drawer.getByRole("dialog", { name: "Variable details popup" });
+  await expect(details.locator(".token.keyword")).toHaveText("number");
   await expect(score.locator(".token.number")).toHaveText("7");
 
-  const [typeColor, valueColor] = await score.locator(".token").evaluateAll(
-    (nodes) => nodes.map((node) => getComputedStyle(node).color),
-  );
+  const typeColor = await details.locator(".token.keyword").evaluate((node) => getComputedStyle(node).color);
+  const valueColor = await score.locator(".token.number").evaluate((node) => getComputedStyle(node).color);
+  await details.getByRole("button", { name: "Close details" }).click();
   expect(typeColor).not.toBe(valueColor);
 
   const inventory = drawer.getByRole("treeitem", { name: /^inventory/ });
-  await expect(inventory.locator(".token.class-name")).toHaveText("Array");
+  await inventory.hover();
+  await expect(drawer.getByRole("tooltip", { name: "Variable type" }).locator(".token.class-name")).toHaveText("Array");
   const inventoryPreview = inventory.locator('[title="Array(2)"]');
   await expect(inventoryPreview).toHaveText("(2)");
   await expect(inventoryPreview.locator(".token.punctuation")).toHaveText(["(", ")"]);
@@ -1603,7 +1656,7 @@ test("edits and locks primitive favorites through their current property path", 
   await drawer.getByRole("tree", { name: "Story variables tree" })
     .getByRole("treeitem", { name: /^health/ })
     .getByRole("button", { name: "Add health to favorites" }).click();
-  await drawer.getByRole("tab", { name: "Favorites", exact: true }).click();
+  await drawer.getByRole("tab", { name: /^Favorites/ }).click();
   const pinned = drawer.getByRole("tree", { name: "Favorite variables tree" })
     .getByRole("treeitem", { name: /^\$pinnedPlayer\.health/ });
   // Equal replacement values do not publish a new favorite snapshot.

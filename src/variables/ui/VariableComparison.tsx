@@ -6,7 +6,7 @@ export default function VariableComparison({ reveal }: { reveal: (path: Favorite
   const changes = useSyncExternalStore(polledChanges.subscribe, polledChanges.getSnapshot);
   const [error, setError] = useState("");
   return <section aria-label="Variable comparison" className="min-h-0 flex-1 overflow-auto px-2 py-1">
-    <p className="mb-2 text-xs">Changes are compared automatically as variables are polled. The last selected variable scope stays active here; favorites keep polling independently. The latest 100 changes last for this page session.</p>
+    <p className="mb-2 text-xs wrap-anywhere">Watching the last selected scope and favorites. The latest 100 observed changes are kept for this page session; changes between polls may be missed.</p>
     <button type="button" className="mb-2 cursor-pointer rounded border border-current px-2 py-1"
       disabled={!changes.length} onClick={() => { polledChanges.clear(); setError(""); }}>Clear Changes</button>
     {error && <p role="alert">{error}</p>}

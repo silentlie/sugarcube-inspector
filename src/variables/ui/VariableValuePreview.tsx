@@ -3,7 +3,7 @@ import type { VariableLocation, VariableSnapshot } from "../location";
 import { useVariable } from "./useVariableWatch";
 import { TypeSyntax, ValueSyntax } from "./valueSyntax";
 
-function snapshotType(current: VariableSnapshot): string {
+export function snapshotType(current: VariableSnapshot): string {
   return current.kind === "value" ? current.type :
     current.kind === "accessor" ? current.accessor : current.kind;
 }
@@ -13,17 +13,17 @@ function snapshotPreview(current: VariableSnapshot): string {
     current.kind === "accessor" ? `[${current.accessor}]` : "[Missing]";
 }
 
-/** Keep the type beside the key while displaying the value at the row's right edge. */
+/** Reuse the same type presentation in every hover popup. */
 export function VariableTypePreview({ current }: { current: VariableSnapshot }) {
   return <TypeSyntax type={snapshotType(current)} />;
 }
 
-/** Syntax-highlight only the value; the type appears beside the key. */
+/** Syntax-highlight the value; the type is available in its popup. */
 export function VariableValuePreview({ current }: { current: VariableSnapshot }) {
   const type = snapshotType(current);
   const preview = snapshotPreview(current);
   return (
-    <span title={preview} className="ml-auto min-w-0 max-w-[45%] truncate text-right font-mono text-[12px]">
+    <span title={preview} className="ml-auto max-w-[45%] min-w-0 truncate text-right font-mono text-[12px]">
       <ValueSyntax type={type} preview={preview} />
     </span>
   );

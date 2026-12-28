@@ -1,6 +1,6 @@
 import { Check, X } from "lucide-react";
-import { useState } from "react";
-import { type FavoritePath, type Primitive, type VariableLocation } from "../location";
+import { useId, useState } from "react";
+import { formatFavoritePath, type FavoritePath, type Primitive, type VariableLocation } from "../location";
 import { variableEdits } from "../edits";
 import { variableLocks } from "../locks";
 
@@ -15,6 +15,8 @@ export function PrimitiveVariableEditor({ name, path, location, original, close,
 }) {
   const [draft, setDraft] = useState(() => Object.is(original, -0) ? "-0" : String(original));
   const [error, setError] = useState("");
+  const id = useId();
+  const fieldProps = { "aria-invalid": Boolean(error), "aria-describedby": `${id}-help${error ? ` ${id}-error` : ""}` };
 
   function save() {
     const next = typeof original === "number" ? Number(draft)
@@ -31,9 +33,9 @@ export function PrimitiveVariableEditor({ name, path, location, original, close,
   }
 
   const inputLabel = `New value for ${name}`;
-  const inputClass = expanded ? "col-span-2 w-full rounded border border-current px-2 py-1" : "w-24 rounded border border-current px-1";
-  const buttonClass = expanded ? "flex cursor-pointer items-center justify-center gap-1 rounded border border-current px-2 py-1" : "cursor-pointer rounded p-1";
-  return <form className={expanded ? "grid min-w-0 grid-cols-2 gap-2" : "flex shrink-0 items-center gap-1"}
+  const inputClass = "col-span-2 w-full min-w-0 rounded border border-current px-2 py-1";
+  const buttonClass = "flex min-h-7 cursor-pointer items-center justify-center gap-1 rounded border border-current px-2 py-1";
+  return <form className="order-last my-1 grid min-w-0 basis-full grid-cols-2 gap-2 rounded border border-current p-2"
     onClick={(event) => event.stopPropagation()}
     onKeyDown={(event) => {
       event.stopPropagation();
@@ -45,20 +47,24 @@ export function PrimitiveVariableEditor({ name, path, location, original, close,
       event.preventDefault();
       save();
     }}>
-      {typeof original === "boolean" ? <select autoFocus aria-label={inputLabel} className={inputClass}
+      <p className="col-span-2 font-mono text-sm wrap-anywhere">{formatFavoritePath(path)}</p>
+      {typeof original === "boolean" ? <select autoFocus aria-label={inputLabel} {...fieldProps} className={inputClass}
         value={draft} onChange={(event) => setDraft(event.target.value)}>
         <option value="false">false</option>
         <option value="true">true</option>
-      </select> : typeof original === "string" ? <textarea autoFocus aria-label={inputLabel}
+      </select> : typeof original === "string" ? <textarea autoFocus aria-label={inputLabel} {...fieldProps}
         className={`${inputClass} ${expanded ? "min-h-40 resize-y" : "resize-none"}`} rows={expanded ? 8 : 1} value={draft} onChange={(event) => setDraft(event.target.value)} />
-        : <input autoFocus aria-label={inputLabel} className={inputClass}
+        : <input autoFocus aria-label={inputLabel} {...fieldProps} className={inputClass}
         value={draft} onChange={(event) => setDraft(event.target.value)} />}
       <button type="submit" className={buttonClass} aria-label="Save value" title="Save value">
-        <Check size={14} aria-hidden="true" />{expanded && "Save"}
+        <Check size={14} aria-hidden="true" />Save
       </button>
       <button type="button" className={buttonClass} aria-label="Cancel editing" title="Cancel editing" onClick={close}>
-        <X size={14} aria-hidden="true" />{expanded && "Cancel"}
+        <X size={14} aria-hidden="true" />Cancel
       </button>
-      {error && <span role="alert" className={expanded ? "col-span-2 text-xs" : "text-xs"}>{error}</span>}
+      {error && <p id={`${id}-error`} role="alert" className="col-span-2 text-sm wrap-anywhere">{error}</p>}
+      <p id={`${id}-help`} className="col-span-2 text-xs wrap-anywhere">{lockId === undefined
+        ? "Live edit only; a save in this passage may reload the earlier value."
+        : "Updates the locked value for this page session. Locked edits are outside Undo/Redo."}</p>
   </form>;
 }

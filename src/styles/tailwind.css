@@ -3,6 +3,29 @@
 
 :host { color-scheme: dark; }
 
+.inspector-sections > .ant-tabs-nav { padding-inline-end: 36px; }
+
+.inspector-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.inspector-action:hover,
+.inspector-action[aria-pressed="true"] { background: rgb(255 255 255 / 10%); }
+.inspector-action:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* Focus tooltips must not block nearby tree actions or scope tabs. */
+.ant-tooltip { pointer-events: none; }
+
+.inspector-variable-popup-hidden { display: none; }
+.inspector-variable-popup { position: absolute; }
+
 .inspector-tabs > .ant-tabs-body-holder,
 .inspector-tabs > .ant-tabs-body-holder > .ant-tabs-body,
 .inspector-tabs > .ant-tabs-body-holder > .ant-tabs-body

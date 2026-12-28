@@ -5,6 +5,9 @@ It reads live story and temporary variables directly without attaching a debugge
 
 ## User interface
 
+- Main navigation starts with Overview, Variables, and Passages. The inspector title
+  and runtime details appear inside Overview. Variable scopes use shorter visible
+  labels, with live counts for Favorites, Locks, and Changes.
 - **Ant Design** provides tabs, labels, buttons, dark/compact theme and the virtualized Tree.
 - Theme settings remain independent: `src/theme/antd.ts` configures Ant Design's dark/compact algorithms, while `src/theme/prism.ts` selects Prism's unmodified VS Dark syntax theme. No shared theme provider or colour overrides are introduced.
 - **Tailwind CSS v4** provides its complete stylesheet, including Preflight and utilities, inside the inspector ShadowRoot.
@@ -12,13 +15,13 @@ It reads live story and temporary variables directly without attaching a debugge
   passages in the current playable history. Under Variables are Story Variables,
   Temporary Variables, and Favorites. Favorites tracks explicitly starred
   variables. Passages lets you search a Twine 2 export by passage title, tag, or source text
-  and read the source as plain text. Overview links to the current passage source
+  and read syntax-highlighted source with literal search matches highlighted. Overview links to the current passage source
   when it exists in the export.
-- Variables → Compare automatically records primitive additions, removals and
+- Variables → Changes automatically records primitive additions, removals and
   changes from active root and expanded-container polls, including nested paths.
   Favorites are sampled independently. It keeps the latest 100 transitions with
   full before/after values, passage/turn context, Clear Changes and Reveal.
-  Compare keeps the last selected variable scope polling; other scope pausing
+  Changes keeps the last selected variable scope polling; other scope pausing
   rules remain unchanged. Returning to a tree does not replay changes already
   sampled by favorites, including after unpin or Clear All. First samples
   establish the baseline. No manual capture, container selection, recursive scan
@@ -37,7 +40,7 @@ It reads live story and temporary variables directly without attaching a debugge
   All logical children remain accessible through scrolling.
 - Variable rows syntax-highlight values with `prism-react-renderer` and its
   built-in VS Dark theme. Type labels reuse that palette instead of custom color
-  definitions, displayed next to keys as `key: type`, with values right-aligned.
+  definitions in hover/focus popups, with values right-aligned and no repeated inline type annotations.
   Clicking an expandable row title (or using Enter/Space while focused) also
   expands or collapses its children; native tree chevrons remain usable.
   Native tree connector lines show hierarchy, and right padding keeps
@@ -110,15 +113,24 @@ take precedence over a late load response.
   boolean row to edit it, including ordinary nested properties and array entries.
   Expandable rows still expand or collapse. Save preserves the variable's type.
   Primitive favorites offer the same tile editing and lock controls.
-  Back and Forward undo/redo up to 20 successful primitive edits while the live
+  Undo and Redo traverse up to 20 successful primitive edits while the live
   target and current value still match. New edits discard the redo branch;
   no-op saves keep it. Both directions clear when the story moment changes.
   Active locks still prevent ordinary undo/redo from writing their target.
   Show edit history lists retained edits chronologically with paths, complete
   before/after values, applied/undone status and the next Undo/Redo steps.
-  The list is read-only; use Back/Forward to move through edits.
-- Use Show full value beside a string, number, or boolean to read its complete
-  live value and copy its path or value. Strings are copied as plain text.
+  The list is read-only; use Undo/Redo to move through edits.
+- Primitive editors open on a separate row with the full variable path,
+  explicit Save/Cancel controls, associated validation errors, and guidance about
+  live edits or session locks. Search guidance distinguishes loaded-name results
+  from exact paths that can reveal unopened branches.
+- Hover a variable name/value to open a popup at the mouse position. Primitive
+  popups show the complete live value and Copy Path/Copy Value actions; container
+  popups show the type. Mouse-opened popups close after the pointer leaves both
+  tile and popup; keyboard-opened popups close when focus leaves or Escape is pressed.
+  Focus a row and press F2 to enter the popup; Escape dismisses it. Popup
+  positioning uses `@rc-component/trigger` inside the inspector ShadowRoot.
+  Strings are copied as plain text.
   Writable strings also offer Edit string: a wide multiline editor with explicit
   Save/Cancel and Escape to cancel. It reuses ordinary edit conflict/Undo checks
   and locked-target rules; read-only strings remain viewable and copyable.

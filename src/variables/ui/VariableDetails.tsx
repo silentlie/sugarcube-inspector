@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useRef, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import { formatFavoritePath, isEditablePrimitive, readLocation, resolvePropertyPath, type FavoritePath, type VariableLocation } from "../location";
 import { useVariablePath } from "./useVariableWatch";
 import { PrimitiveVariableEditor } from "./PrimitiveVariableEditor";
@@ -15,7 +15,6 @@ export default function VariableDetails({ path, close }: { path: FavoritePath; c
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<{ path: FavoritePath; location: Extract<VariableLocation, { kind: "property" }>; original: string; lockId?: number }>();
   if (editing && editing.path !== path) setEditing(undefined);
-  useEffect(() => headingRef.current?.focus(), []);
   const value = current.kind === "value" && isEditablePrimitive(current.value)
     ? Object.is(current.value, -0) ? "-0" : String(current.value) : undefined;
   const name = formatFavoritePath(path);
@@ -28,7 +27,7 @@ export default function VariableDetails({ path, close }: { path: FavoritePath; c
     }
   }
   return <section aria-label="Variable details"
-    className={`${editing ? "max-h-[min(28rem,70%)]" : "max-h-[min(16rem,50%)]"} shrink-0 overflow-auto border-b border-current px-2 py-1`}>
+    className="min-w-0">
     <div className="flex items-start justify-between gap-2">
       <h4 ref={headingRef} tabIndex={-1} className="min-w-0 font-semibold wrap-anywhere">{name}</h4>
       <button type="button" className="shrink-0 cursor-pointer underline" onClick={close}>Close details</button>

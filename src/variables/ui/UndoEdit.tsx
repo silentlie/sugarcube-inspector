@@ -23,7 +23,7 @@ export default function UndoEdit() {
             setFailure(message ? { history, message } : undefined);
           }}>
           {backward ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-          {backward ? "Back" : "Forward"}
+          {backward ? "Undo" : "Redo"}
         </button>;
       })}
       <button type="button" aria-expanded={historyOpen} aria-controls={historyOpen ? panelId : undefined}
@@ -37,8 +37,8 @@ export default function UndoEdit() {
       {edits.length > 0 && <ol aria-label="Retained edits">
         {edits.map((edit, index) => <li key={edit.id} className="border-t border-current py-1 wrap-anywhere">
           <p className="font-semibold">{formatFavoritePath(edit.path)} · {index < history.undo.length ? "Applied" : "Undone"}</p>
-          {index === history.undo.length - 1 && <p>Next Undo · Back</p>}
-          {index === history.undo.length && <p>Next Redo · Forward</p>}
+          {index === history.undo.length - 1 && <p>Next Undo</p>}
+          {index === history.undo.length && <p>Next Redo</p>}
           <p>Before: <code>{comparisonValue({ kind: "value", value: edit.before })}</code></p>
           <p>After: <code>{comparisonValue({ kind: "value", value: edit.after })}</code></p>
         </li>)}

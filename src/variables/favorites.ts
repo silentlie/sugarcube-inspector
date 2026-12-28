@@ -233,12 +233,13 @@ export function connectFavoriteStorage(): (() => void) | undefined {
       if (moment && favorites) moment.variables[inspectorSettingsKey] = { version: 1, favorites };
     } catch { /* Invalid inspector metadata must not block saving game progress. */ }
   };
-  SugarCube.Save.onSave.add(onSave);
+  const saveHandlers = SugarCube.Save?.onSave;
+  saveHandlers?.add(onSave);
   load();
   return () => {
     unsubscribe();
     stopRefreshing();
-    SugarCube.Save.onSave.delete(onSave);
+    saveHandlers?.delete(onSave);
     document.removeEventListener(events.remote, receive);
     document.removeEventListener(events.ready, load);
     document.removeEventListener(events.loaded, restore);

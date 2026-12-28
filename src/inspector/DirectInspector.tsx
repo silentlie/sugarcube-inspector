@@ -1,7 +1,7 @@
-import { Divider, Tabs, Typography } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { Tabs, Typography } from "antd";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasState, type VariableStoreKey } from "../sugarcube/state";
-import { connectFavoriteStorage } from "../variables/favorites";
+import { connectFavoriteStorage, favoriteStore } from "../variables/favorites";
 import { variableLocks } from "../variables/locks";
 import VariableSearch from "../variables/ui/VariableSearch";
 import LockedVariables from "../variables/ui/LockedVariables";
@@ -44,6 +44,9 @@ export default function DirectInspector() {
 
 /** Entire tree and all subscriptions run in SugarCube's MAIN JS world. */
 function InspectorSections() {
+  const favorites = useSyncExternalStore(favoriteStore.subscribe, favoriteStore.getSnapshot);
+  const locks = useSyncExternalStore(variableLocks.subscribe, variableLocks.getSnapshot);
+  const changes = useSyncExternalStore(polledChanges.subscribe, polledChanges.getSnapshot);
   const [section, setSection] = useState<Section>("overview");
   const [scope, setScope] = useState<VariableScope>("variables");
   const [selectedPassage, setSelectedPassage] = useState<string>();
@@ -93,30 +96,21 @@ function InspectorSections() {
         if (key === "variables" || key === "temporary" || key === "favorites") setLastTreeScope(key);
       }}
       items={[
-        { key: "variables", label: "Story Variables", forceRender: true, children: <VariableTree storeKey="variables" active={activeScope === "variables"} searchRef={variablesRef} /> },
-        { key: "temporary", label: "Temporary Variables", forceRender: true, children: <VariableTree storeKey="temporary" active={activeScope === "temporary"} searchRef={temporaryRef} /> },
-        { key: "favorites", label: "Favorites", children: <FavoritesTree active={activeScope === "favorites"} /> },
-        { key: "locked", label: "Locked Variables", children: <LockedVariables /> },
-        { key: "compare", label: "Compare", children: <VariableComparison reveal={reveal} /> },
+        { key: "variables", label: <span aria-label="Story Variables">Story</span>, forceRender: true, children: <VariableTree storeKey="variables" active={activeScope === "variables"} searchRef={variablesRef} /> },
+        { key: "temporary", label: <span aria-label="Temporary Variables">Temporary</span>, forceRender: true, children: <VariableTree storeKey="temporary" active={activeScope === "temporary"} searchRef={temporaryRef} /> },
+        { key: "favorites", label: `Favorites (${favorites.length})`, children: <FavoritesTree active={activeScope === "favorites"} /> },
+        { key: "locked", label: <span aria-label={`Locked Variables (${locks.length})`}>Locks ({locks.length})</span>, children: <LockedVariables /> },
+        { key: "compare", label: `Changes (${changes.length})`, children: <VariableComparison reveal={reveal} /> },
       ]}
     />
   </PassageSearchContext>;
 
   return (
     <section data-tailwind-layout className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="min-w-0">
-        <Typography.Title level={5} style={{ margin: 0 }}>
-          SugarCube Inspector
-        </Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          MAIN world · direct references
-        </Typography.Text>
-      </div>
-      <Divider style={{ margin: "12px 0 0" }} />
       <Tabs
         activeKey={section}
         aria-label="Inspector sections"
-        className="inspector-tabs flex min-h-0 flex-1 flex-col"
+        className="inspector-tabs inspector-sections flex min-h-0 flex-1 flex-col"
         destroyOnHidden={false}
         animated={false}
         onChange={(key) => setSection(key as Section)}

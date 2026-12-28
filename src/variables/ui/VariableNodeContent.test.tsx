@@ -27,7 +27,7 @@ function makeNode(name: string, value: unknown): VariableNode {
 }
 
 describe("variable node title layout and expansion", () => {
-  it("displays the type as a TypeScript-style annotation beside the key", () => {
+  it("shows the type on hover without repeating it inline", async () => {
     useVariableMock.mockReturnValue({
       kind: "value", value: 1, type: "number", preview: "1",
     } satisfies VariableSnapshot);
@@ -40,9 +40,11 @@ describe("variable node title layout and expansion", () => {
     );
 
     const row = container.firstElementChild;
-    expect(row?.textContent).toBe("day: number1");
+    expect(row?.textContent).toBe("day1");
     expect(row?.getAttribute("role")).toBeNull();
     expect(screen.getByTitle("1")).not.toBeNull();
+    fireEvent.mouseEnter(screen.getByText("day"), { clientX: 100, clientY: 80 });
+    expect((await screen.findByRole("tooltip")).textContent).toContain("number");
   });
 
   it("toggles expandable titles with click, Enter, or Space", () => {
@@ -59,14 +61,26 @@ describe("variable node title layout and expansion", () => {
     );
 
     const row = screen.getByRole("button", { expanded: false });
-    expect(row.textContent).toContain("settings: Object");
+    expect(row.textContent).toContain("settings");
+    expect(row.textContent).not.toContain(": Object");
     fireEvent.click(row);
     fireEvent.keyDown(row, { key: "Enter" });
     fireEvent.keyDown(row, { key: " " });
     expect(toggle).toHaveBeenCalledTimes(3);
   });
 
-  it("keeps map-key arrows and annotates the map value type", () => {
+  it("lets F2 enter a popup that focus has already opened", async () => {
+    useVariableMock.mockReturnValue({ kind: "value", value: {}, type: "Object", preview: "Object" });
+    render(<VariableNodeContent node={makeNode("settings", {})} refresh={vi.fn()}
+      expanded={false} onToggle={vi.fn()} />);
+    const title = screen.getByRole("button", { expanded: false });
+    title.focus();
+    const popup = await screen.findByRole("tooltip");
+    fireEvent.keyDown(title, { key: "F2" });
+    expect(document.activeElement).toBe(popup);
+  });
+
+  it("keeps map-key arrows without repeating the value type", () => {
     const owner = new Map<unknown, unknown>([["entry", 42]]);
     useVariableMock.mockImplementation((location: { part?: string }) =>
       location.part === "key"
@@ -84,7 +98,7 @@ describe("variable node title layout and expansion", () => {
     );
     const rowText = container.firstElementChild?.textContent;
     expect(rowText).toContain("→");
-    expect(rowText).toContain("number");
+    expect(rowText).not.toContain("number");
     expect(rowText).toContain("42");
   });
 });
